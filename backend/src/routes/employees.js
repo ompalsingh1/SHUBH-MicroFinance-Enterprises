@@ -1,0 +1,51 @@
+import { Router } from "express";
+import bcrypt from "bcryptjs";
+import multer from "multer";
+import path from "path";
+import crypto from "crypto";
+import User from "../models/User.js";
+import Customer from "../models/Customer.js";
+import Loan from "../models/Loan.js";
+import { protect, ownerOnly } from "../middleware/auth.js";
+const router = Router();
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, path.resolve("uploads")),
+  filename: (_req, file, cb) => cb(null, crypto.randomUUID() + path.extname(file.originalname).toLowerCase())
+});
+const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_req, file, cb) => {
+  if (!file.mimetype.startsWith("image/")) return cb(new Error("Only image uploads are allowed"));
+  cb(null, true);
+}});
+router.use(protect, ownerOnly);
+router.get("/", async (req, res) => {
+  const q = String(req.query.search || "");
+  const employees = await User.find({ role: "employee", name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }).select("-passwordHash").sort({ createdAt: -1 });
+  const result = await Promise.all(employees.map(async e => ({
+    ...e.toObject(),
+    customerCount: await Customer.countDocuments({ employee: e._id }),
+    loanCount: await Loan.countDocuments({ employee: e._id })
+  })));
+  res.json(result);
+});
+router.post("/", upload.single("photo"), async (req, res) => {
+  try {
+    const { name, phone, email, password } = req.body;
+    if (!name || !phone || !email || !password) return res.status(400).json({ message: "Name, phone, email and password are required" });
+    const exists = await User.findOne({ $or: [{ email: email.toLowerCase() }, { phone }] });
+    if (exists) return res.status(409).json({ message: "Email or phone already exists" });
+    const employee = await User.create({
+      name, phone, email: email.toLowerCase(),
+      passwordHash: await bcrypt.hash(password, 12),
+      photo: req.file ? req.file.filename : "", role: "employee"
+    });
+    res.status(201).json({ id: employee._id, name: employee.name, phone: employee.phone, email: employee.email, photo: employee.photo, role: employee.role });
+  } catch (e) { res.status(400).json({ message: e.message }); }
+});
+router.get("/:id", async (req, res) => {
+  const employee = await User.findOne({ _id: req.params.id, role: "employee" }).select("-passwordHash");
+  if (!employee) return res.status(404).json({ message: "Employee not found" });
+  const customers = await Customer.find({ employee: employee._id }).populate("loan").sort({ createdAt: -1 });
+  const loans = await Loan.find({ employee: employee._id }).populate("customer", "name phone").sort({ createdAt: -1 });
+  res.json({ employee, customers, loans });
+});
+export default router;
