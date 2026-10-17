@@ -86,16 +86,19 @@ app.get("/api/files/:filename", protect, async (req, res) => {
 });
 
 const port = process.env.PORT || 5000;
+
 mongoose
   .connect(
-    process.env.MONGO_URI || "mongodb://127.0.0.1:27017/loan_management_system",
+    process.env.MONGO_URI || "mongodb://127.0.0.1:27017/loan_management_system"
   )
-  .then(() =>
-    app.listen(port, () =>
-      console.log(`LMS API running at http://localhost:${port}`),
-    ),
-  )
-  .catch((err) => {
-    console.error("MongoDB connection failed:", err.message);
+  .then(() => {
+    console.log("MongoDB connected successfully");
+
+    app.listen(port, () => {
+      console.log(`LMS API running at http://localhost:${port}`);
+    });
+  })
+  .catch((error) => {
+    console.error("MongoDB connection failed:", error.message);
     process.exit(1);
   });
