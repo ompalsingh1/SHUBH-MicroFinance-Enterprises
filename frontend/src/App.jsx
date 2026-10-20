@@ -958,6 +958,26 @@ function App() {
           </section>
         )}
       </main>
+
+            {owner && (
+        <nav className="mobile-bottom-nav" aria-label="Owner navigation">
+          {nav.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className={`mobile-nav-item ${
+                page === n.id ? "active" : ""
+              }`}
+              onClick={() => go(n.id)}
+              aria-current={page === n.id ? "page" : undefined}
+            >
+              <n.icon size={21} />
+              <span>{n.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+      
     </div>
   );
 }

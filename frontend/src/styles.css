@@ -186,3 +186,57 @@
   overflow-y: auto;
   flex-shrink: 0;
 }
+
+
+/* Mobile bottom navigation */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+    background: #ffffff;
+    border-top: 1px solid #e8edf3;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+  }
+
+  .mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px 1px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #64748b;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mobile-nav-item span {
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .mobile-nav-item.active {
+    color: #2563eb;
+    background: #eff6ff;
+    font-weight: 600;
+  }
+
+  .main-area {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+}
