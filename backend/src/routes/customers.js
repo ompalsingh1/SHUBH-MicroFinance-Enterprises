@@ -7,6 +7,9 @@ import Loan from "../models/Loan.js";
 import Payment from "../models/Payment.js";
 import { protect } from "../middleware/auth.js";
 import { makeInstallments } from "../utils/loan.js";
+import mongoose from "mongoose";
+import fs from "fs/promises";
+
 const router = Router();
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, path.resolve("uploads")),
@@ -236,4 +239,106 @@ router.get("/:id", async (req, res) => {
     ),
   });
 });
+
+router.delete("/:id", async (req, res) => {
+  if (req.user.role !== "owner") {
+    return res.status(403).json({
+      message: "Only the owner can delete customers",
+    });
+  }
+
+  const session = await mongoose.startSession();
+  let documentNames = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const customer = await Customer.findById(req.params.id).session(session);
+
+      if (!customer) {
+        const error = new Error("Customer not found");
+        error.status = 404;
+        throw error;
+      }
+
+      // Collect customer and guarantor document filenames.
+      const docs = [customer.documents, customer.guarantor?.documents];
+
+      documentNames = docs.flatMap((group) =>
+        group
+          ? [
+              group.aadhaarPhoto,
+              group.panPhoto,
+              group.photo,
+              group.passbookPhoto,
+            ].filter(Boolean)
+          : [],
+      );
+
+      // Find every loan belonging to this customer.
+      const loans = await Loan.find({
+        customer: customer._id,
+      })
+        .select("_id")
+        .session(session);
+
+      const loanIds = loans.map((loan) => loan._id);
+
+      // Collect and delete all associated payments.
+      await Payment.deleteMany({
+        $or: [
+          { customer: customer._id },
+          ...(loanIds.length ? [{ loan: { $in: loanIds } }] : []),
+        ],
+      }).session(session);
+
+      // Installments are embedded in each loan, so deleting loans
+      // also deletes their installments.
+      await Loan.deleteMany({
+        $or: [
+          { customer: customer._id },
+          ...(loanIds.length ? [{ _id: { $in: loanIds } }] : []),
+        ],
+      }).session(session);
+
+      await Customer.deleteOne({
+        _id: customer._id,
+      }).session(session);
+    });
+
+    // Database transaction succeeded. Now clean up local upload files.
+    await Promise.all(
+      documentNames.map(async (filename) => {
+        if (
+          typeof filename !== "string" ||
+          !filename ||
+          path.basename(filename) !== filename
+        ) {
+          return;
+        }
+
+        try {
+          await fs.unlink(path.resolve("uploads", filename));
+        } catch (error) {
+          if (error.code !== "ENOENT") {
+            console.error("Could not delete uploaded document:", error);
+          }
+        }
+      }),
+    );
+
+    return res.json({
+      message: "Customer, loans, installments and payment history deleted",
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message:
+        error.status === 404
+          ? error.message
+          : "Could not delete customer and related records",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
 export default router;

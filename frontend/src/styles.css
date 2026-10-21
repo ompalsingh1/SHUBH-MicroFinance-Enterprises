@@ -240,3 +240,60 @@
     padding-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 }
+
+.customer-card-wrap {
+  min-width: 0;
+}
+
+.customer-card-wrap .customer-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+.customer-card-wrap .customer-card-content {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-width: 0;
+  padding: 17px;
+  text-align: left;
+  color: #172b4d;
+  background: transparent;
+}
+
+.customer-card-wrap .customer-card-content:hover {
+  background: #f8fbfa;
+}
+
+.customer-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 12px 12px;
+}
+
+.delete-customer-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fff;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.delete-customer-button:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}

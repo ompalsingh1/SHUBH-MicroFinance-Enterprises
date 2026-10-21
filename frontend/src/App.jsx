@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   Upload,
   Eye,
+  Trash2,
 } from "lucide-react";
 import api from "./api";
 
@@ -179,6 +180,26 @@ function App() {
       setError(e.response?.data?.message || "Could not load customer.");
     }
   };
+  const deleteCustomer = async (customer) => {
+    const confirmed = window.confirm(
+      `Permanently delete ${customer.name}?\n\n` +
+        "This will also delete their loans, installments, " +
+        "payment history and uploaded documents. This cannot be undone.",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setError("");
+      await api.delete(`/customers/${customer._id}`);
+      await refresh();
+      setSelectedCustomer(null);
+      setPage("customers");
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not delete customer.");
+    }
+  };
+
   const openEmployee = async (id) => {
     try {
       const { data } = await api.get(`/employees/${id}`);
@@ -694,6 +715,8 @@ function App() {
               customers={filteredCustomers}
               onOpen={openCustomer}
               image={image}
+              owner={owner}
+              onDelete={deleteCustomer}
             />
           </>
         )}
@@ -959,15 +982,13 @@ function App() {
         )}
       </main>
 
-            {owner && (
+      {owner && (
         <nav className="mobile-bottom-nav" aria-label="Owner navigation">
           {nav.map((n) => (
             <button
               key={n.id}
               type="button"
-              className={`mobile-nav-item ${
-                page === n.id ? "active" : ""
-              }`}
+              className={`mobile-nav-item ${page === n.id ? "active" : ""}`}
               onClick={() => go(n.id)}
               aria-current={page === n.id ? "page" : undefined}
             >
@@ -977,7 +998,6 @@ function App() {
           ))}
         </nav>
       )}
-      
     </div>
   );
 }
@@ -1073,33 +1093,54 @@ function Empty({ text }) {
     </div>
   );
 }
-function CustomerGrid({ customers, onOpen, image }) {
+
+function CustomerGrid({ customers, onOpen, image, owner = false, onDelete }) {
   return customers.length ? (
     <div className="customer-grid">
       {customers.map((c) => (
-        <button
-          className="customer-card"
-          key={c._id}
-          onClick={() => onOpen(c._id)}
-        >
-          {image(c.documents?.photo, 48)}
-          <div className="card-main">
-            <b>{c.name}</b>
-            <small>{c.phone}</small>
-            <small>
-              {c.employee?.name
-                ? `Employee: ${c.employee.name}`
-                : "Your customer"}
-            </small>
+        <div className="customer-card-wrap" key={c._id}>
+          <div className="customer-card">
+            <button
+              type="button"
+              className="customer-card-content"
+              onClick={() => onOpen(c._id)}
+            >
+              {image(c.documents?.photo, 48)}
+
+              <div className="card-main">
+                <b>{c.name}</b>
+                <small>{c.phone}</small>
+                <small>
+                  {c.employee?.name
+                    ? `Employee: ${c.employee.name}`
+                    : "Your customer"}
+                </small>
+              </div>
+
+              <Eye size={17} className="view-icon" />
+            </button>
+
+            {owner && (
+              <div className="customer-card-footer">
+                <button
+                  type="button"
+                  className="delete-customer-button"
+                  onClick={() => onDelete(c)}
+                >
+                  <Trash2 size={15} />
+                  Delete Customer
+                </button>
+              </div>
+            )}
           </div>
-          <Eye size={17} className="view-icon" />
-        </button>
+        </div>
       ))}
     </div>
   ) : (
     <Empty text="No customers found yet." />
   );
 }
+
 function PaymentTable({ payments }) {
   return payments.length ? (
     <div className="table-wrap">
