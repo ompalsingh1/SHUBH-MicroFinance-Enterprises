@@ -48,4 +48,46 @@ router.get("/:id", async (req, res) => {
   const loans = await Loan.find({ employee: employee._id }).populate("customer", "name phone").sort({ createdAt: -1 });
   res.json({ employee, customers, loans });
 });
+
+router.patch("/:id/status", async (req, res) => {
+  try {
+    const { active } = req.body;
+
+    if (typeof active !== "boolean") {
+      return res.status(400).json({
+        message: "Active status must be true or false",
+      });
+    }
+
+    const employee = await User.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        role: "employee",
+      },
+      { $set: { active } },
+      {
+        new: true,
+        runValidators: true,
+      },
+    ).select("-passwordHash");
+
+    if (!employee) {
+      return res.status(404).json({
+        message: "Employee not found",
+      });
+    }
+
+    return res.json({
+      message: active
+        ? "Employee access has been activated"
+        : "Employee access has been deactivated",
+      employee,
+    });
+  } catch (error) {
+    return res.status(400).json({
+      message: "Could not update employee status",
+    });
+  }
+});
+
 export default router;

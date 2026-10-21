@@ -210,6 +210,37 @@ function App() {
     }
   };
 
+  const toggleEmployeeStatus = async (employee) => {
+    const nextActive = !employee.active;
+    const action = nextActive ? "reactivate" : "deactivate";
+
+    const confirmed = window.confirm(
+      `Are you sure you want to ${action} ${employee.name}?\n\n` +
+        "Their customer, loan and payment records will remain unchanged.",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setError("");
+
+      await api.patch(`/employees/${employee._id}/status`, {
+        active: nextActive,
+      });
+
+      await refresh();
+
+      if (selectedEmployee?.employee?._id === employee._id) {
+        const { data } = await api.get(`/employees/${employee._id}`);
+        setSelectedEmployee(data);
+      }
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not update employee status.",
+      );
+    }
+  };
+
   if (!user)
     return (
       <main className="login-wrap">
@@ -630,25 +661,45 @@ function App() {
                 <Plus size={18} /> Add Employee
               </button>
             </div>
+
             <div className="employee-grid">
               {filteredEmployees.map((e) => (
-                <button
-                  className="employee-card"
-                  key={e._id}
-                  onClick={() => openEmployee(e._id)}
-                >
-                  {image(e.photo, 54)}
-                  <div className="card-main">
-                    <b>{e.name}</b>
-                    <small>{e.phone}</small>
-                    <div className="mini-stats">
-                      <span>{e.customerCount} customers</span>
-                      <span>{e.loanCount} loans</span>
+                <div className="employee-card-wrap" key={e._id}>
+                  <button
+                    type="button"
+                    className="employee-card"
+                    onClick={() => openEmployee(e._id)}
+                  >
+                    {image(e.photo, 54)}
+
+                    <div className="card-main">
+                      <b>{e.name}</b>
+                      <small>{e.phone}</small>
+
+                      <div className="mini-stats">
+                        <span>{e.customerCount} customers</span>
+                        <span>{e.loanCount} loans</span>
+                      </div>
+
+                      <span
+                        className={`employee-status ${e.active !== false ? "is-active" : "is-inactive"}`}
+                      >
+                        {e.active !== false ? "Active" : "Deactivated"}
+                      </span>
                     </div>
-                  </div>
-                </button>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`employee-status-button ${e.active !== false ? "deactivate" : "activate"}`}
+                    onClick={() => toggleEmployeeStatus(e)}
+                  >
+                    {e.active !== false ? "Deactivate Access" : "Activate Access"}
+                  </button>
+                </div>
               ))}
             </div>
+
             {!filteredEmployees.length && <Empty text="No employees found." />}
           </>
         )}

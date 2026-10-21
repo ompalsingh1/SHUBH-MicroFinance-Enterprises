@@ -281,8 +281,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 8px 11px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
   border: 1px solid #fecaca;
   border-radius: 8px;
   background: #fff;
@@ -296,4 +297,77 @@
 .delete-customer-button:hover {
   background: #fef2f2;
   border-color: #fca5a5;
+}
+
+
+.employee-card-wrap {
+  min-width: 0;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e7ebf2;
+  border-radius: 14px;
+}
+
+.employee-card-wrap .employee-card {
+  width: 100%;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+}
+
+.employee-card-wrap .employee-card:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.employee-status {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 5px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.employee-status.is-active {
+  background: #e2f7ed;
+  color: #087f67;
+}
+
+.employee-status.is-inactive {
+  background: #ffebeb;
+  color: #bd3535;
+}
+
+.employee-status-button {
+  display: inline-flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.employee-status-button.deactivate {
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: #fff;
+}
+
+.employee-status-button.deactivate:hover {
+  background: #fef2f2;
+}
+
+.employee-status-button.activate {
+  color: #087f67;
+  border-color: #a7e4d0;
+  background: #f0fdf8;
+}
+
+.employee-status-button.activate:hover {
+  background: #dcfce7;
 }
