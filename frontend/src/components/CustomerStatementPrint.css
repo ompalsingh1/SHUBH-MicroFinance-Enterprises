@@ -1,0 +1,142 @@
+
+.statement-print {
+  display: none;
+  width: 100%;
+  color: #111;
+  background: #fff;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+}
+
+.statement-print .statement-header {
+  text-align: center;
+  border-bottom: 2px solid #222;
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+
+.statement-print .statement-header h1 {
+  font-size: 18px;
+  margin: 0 0 7px;
+}
+
+.statement-print .statement-header h2 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+
+.statement-print .statement-header p {
+  margin: 0;
+}
+
+.statement-print .statement-section {
+  margin-bottom: 16px;
+}
+
+.statement-print .statement-section h3 {
+  font-size: 12px;
+  margin: 0 0 8px;
+  padding: 6px;
+  background: #eee;
+  border: 1px solid #ccc;
+}
+
+.statement-print .statement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+}
+
+.statement-print .statement-grid p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.statement-print .statement-totals {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #ccc;
+}
+
+.statement-print table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.statement-print th,
+.statement-print td {
+  border: 1px solid #aaa;
+  padding: 5px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.statement-print th {
+  background: #f0f0f0;
+}
+
+.statement-print tr {
+  break-inside: avoid;
+}
+
+.statement-print .statement-footer {
+  margin-top: 20px;
+  padding-top: 10px;
+  border-top: 1px solid #aaa;
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+@media screen {
+  .statement-print {
+    display: none;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@media print {
+  html,
+  body,
+  #root {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .statement-print,
+  .statement-print * {
+    visibility: visible !important;
+  }
+
+  .statement-print {
+    display: block !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
+.statement-actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin-bottom: 16px;
+}

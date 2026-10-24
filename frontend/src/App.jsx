@@ -1,4 +1,5 @@
 import logo from "./assets/logo.png";
+import CustomerStatementPrint from "./components/CustomerStatementPrint";
 import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -694,7 +695,9 @@ function App() {
                     className={`employee-status-button ${e.active !== false ? "deactivate" : "activate"}`}
                     onClick={() => toggleEmployeeStatus(e)}
                   >
-                    {e.active !== false ? "Deactivate Access" : "Activate Access"}
+                    {e.active !== false
+                      ? "Deactivate Access"
+                      : "Activate Access"}
                   </button>
                 </div>
               ))}
@@ -1230,6 +1233,31 @@ function CustomerDetails({ data, image, recordPayment, owner, go }) {
   const [expanded, setExpanded] = useState(true);
   const loan = loans.find((l) => l._id === loanId);
 
+  const [isPrinting, setIsPrinting] = useState(false);
+
+  useEffect(() => {
+    if (!isPrinting) return;
+
+    const handleAfterPrint = () => {
+      setIsPrinting(false);
+    };
+
+    window.addEventListener("afterprint", handleAfterPrint);
+
+    const timer = window.setTimeout(() => {
+      window.print();
+    }, 100);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+  }, [isPrinting]);
+
+  if (isPrinting) {
+    return <CustomerStatementPrint data={data} loan={loan} />;
+  }
+
   const doc = (label, filename) => (
     <div className="doc-item">
       <span>{label}</span>
@@ -1262,6 +1290,16 @@ function CustomerDetails({ data, image, recordPayment, owner, go }) {
             <p className="muted">
               Added by {customer.employee?.name || "Employee"}
             </p>
+          </div>
+
+          <div className="statement-actions no-print">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setIsPrinting(true)}
+            >
+              Print / Save as PDF
+            </button>
           </div>
         </div>
         <div className="stats-grid three">
