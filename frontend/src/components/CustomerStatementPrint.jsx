@@ -41,7 +41,9 @@ export default function CustomerStatementPrint({
       <header className="statement-header">
         <h1>SHUBH MICRO FINANCE &amp; ENTERPRISES</h1>
         <h2>Customer &amp; Loan Statement</h2>
+        <h2>Phone No.- 9165342260</h2>
         <p>Statement Date: {formatDate(new Date())}</p>
+        
       </header>
 
       <section className="statement-section">
