@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   CircleDollarSign,
   ArrowLeft,
+  ArrowRight,
   Upload,
   Eye,
   Trash2,
@@ -46,6 +47,7 @@ function App() {
     }
   });
   const [page, setPage] = useState("dashboard");
+  const [authScreen, setAuthScreen] = useState("landing");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [employees, setEmployees] = useState([]);
@@ -67,6 +69,7 @@ function App() {
     localStorage.removeItem("lms_user");
     setUser(null);
     setPage("dashboard");
+    setAuthScreen("landing");
   };
 
   useEffect(() => {
@@ -242,9 +245,61 @@ function App() {
     }
   };
 
+  if (!user && authScreen === "landing")
+    return (
+      <div className="landing-page">
+        <header className="landing-header">
+          <a className="landing-brand" href="/" aria-label="SHUBH home">
+            <img src={logo} alt="" />
+            <span>
+              <b>SHUBH</b>
+              <small>Micro Finance &amp; Enterprises</small>
+            </span>
+          </a>
+          <button className="primary landing-login" onClick={() => setAuthScreen("login")}>
+            Employee Login <ArrowRight size={16} />
+          </button>
+        </header>
+        <main className="landing-content">
+          <section className="landing-hero">
+            <div className="landing-copy">
+              <p className="eyebrow">SHUBH MICRO FINANCE &amp; ENTERPRISES</p>
+              <h1>Simple tools for everyday lending.</h1>
+              <p className="landing-description">
+                Keep customer records, track loan installments, and record
+                collections in one secure workspace.
+              </p>
+              <button className="primary landing-cta" onClick={() => setAuthScreen("login")}>
+                Sign in to your workspace <ArrowRight size={17} />
+              </button>
+            </div>
+            <div className="landing-visual" aria-hidden="true">
+              <div className="landing-visual-logo"><img src={logo} alt="" /></div>
+              <div className="landing-visual-caption">
+                <span className="landing-status-dot" />
+                Your lending workspace
+              </div>
+              <div className="landing-visual-card">
+                <span>Built around your daily work</span>
+                <div><Contact size={18} /> Customer records</div>
+                <div><HandCoins size={18} /> Loan tracking</div>
+                <div><Wallet size={18} /> Payment collection</div>
+              </div>
+            </div>
+          </section>
+          <footer className="landing-footer">
+            © {new Date().getFullYear()}–{new Date().getFullYear() + 5} SHUBH Micro Finance &amp; Enterprises. All rights reserved.
+          </footer>
+        </main>
+      </div>
+    );
+
   if (!user)
     return (
       <main className="login-wrap">
+        <button className="text-button login-back" onClick={() => { setError(""); setAuthScreen("landing"); }}>
+          <ArrowLeft size={16} /> Back to home
+        </button>
         <form className="login-card" onSubmit={login}>
           <div className="brand-mark small-mark">
             <img src={logo} alt="SHUBH Logo" className="brand-logo-img" />
