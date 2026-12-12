@@ -1034,6 +1034,15 @@ function App() {
             </div>
           </section>
         )}
+        <footer className="app-footer">
+          <span className="footer-brand">
+            <img src={logo} alt="" aria-hidden="true" />
+            <span>SHUBH Micro Finance &amp; Enterprises</span>
+          </span>
+          <span className="footer-copyright">
+            © {new Date().getFullYear()}–{new Date().getFullYear() + 5} All rights reserved.
+          </span>
+        </footer>
       </main>
 
       {owner && (
