@@ -50,6 +50,7 @@ function App() {
   const [authScreen, setAuthScreen] = useState("landing");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingData, setLoadingData] = useState("");
   const [employees, setEmployees] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -144,44 +145,62 @@ function App() {
   };
   const refresh = async () => {
     if (!user) return;
+    setLoadingData("dashboard");
     try {
-      if (user.role === "owner") {
-        const [e, c, p] = await Promise.all([
-          api.get("/employees"),
-          api.get("/customers"),
-          api.get("/payments"),
-        ]);
-        setEmployees(e.data);
-        setCustomers(c.data);
-        setPayments(p.data);
-        setSummary({
-          employees: e.data.length,
-          customers: c.data.length,
-          loans: c.data.reduce((n, x) => n + (x.loan ? 1 : 0), 0),
-          collected: p.data.reduce((n, x) => n + x.amount, 0),
-        });
-      } else {
-        const [c, p] = await Promise.all([
-          api.get("/customers"),
-          api.get("/payments"),
-        ]);
-        setCustomers(c.data);
-        setPayments(p.data);
+      const { data } = await api.get("/dashboard");
+      setSummary(data.summary);
+      setPayments(data.recentPayments);
+      if (user.role === "employee") {
+        const { data: customerData } = await api.get("/customers");
+        setCustomers(customerData);
       }
     } catch (err) {
       setError(err.response?.data?.message || "Could not load data.");
+    } finally {
+      setLoadingData("");
     }
   };
   useEffect(() => {
     refresh();
   }, [user]);
+  useEffect(() => {
+    if (!user || user.role !== "owner") return;
+    const loadPageData = async () => {
+      const pageLoads = ["employees", "customers", "loans", "payments"];
+      if (!pageLoads.includes(page)) return;
+      setLoadingData(page);
+      try {
+        if (page === "employees") {
+          const { data } = await api.get("/employees");
+          setEmployees(data);
+        } else if (["customers", "loans"].includes(page)) {
+          const { data } = await api.get("/customers");
+          setCustomers(data);
+        } else if (page === "payments") {
+          const { data } = await api.get("/payments");
+          setPayments(data);
+        }
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load data.");
+      } finally {
+        setLoadingData("");
+      }
+    };
+    loadPageData();
+  }, [page, user]);
   const openCustomer = async (id) => {
+    setLoadingData("customer-detail");
+    setSelectedCustomer(null);
+    setPage("customer-detail");
     try {
       const { data } = await api.get(`/customers/${id}`);
       setSelectedCustomer(data);
       setPage("customer-detail");
     } catch (e) {
       setError(e.response?.data?.message || "Could not load customer.");
+      setPage(user?.role === "owner" ? "customers" : "dashboard");
+    } finally {
+      setLoadingData("");
     }
   };
   const deleteCustomer = async (customer) => {
@@ -205,12 +224,18 @@ function App() {
   };
 
   const openEmployee = async (id) => {
+    setLoadingData("employee-detail");
+    setSelectedEmployee(null);
+    setPage("employee-detail");
     try {
       const { data } = await api.get(`/employees/${id}`);
       setSelectedEmployee(data);
       setPage("employee-detail");
     } catch (e) {
       setError(e.response?.data?.message || "Could not load employee.");
+      setPage("employees");
+    } finally {
+      setLoadingData("");
     }
   };
 
@@ -522,7 +547,28 @@ function App() {
             <button onClick={() => setError("")}>×</button>
           </div>
         )}
-        {page === "dashboard" && owner && (
+        {page === "dashboard" && loadingData === "dashboard" && (
+          <PageSkeleton kind="dashboard" />
+        )}
+        {page === "employees" && loadingData === "employees" && owner && (
+          <PageSkeleton kind="cards" />
+        )}
+        {page === "customers" && loadingData === "customers" && owner && (
+          <PageSkeleton kind="cards" />
+        )}
+        {page === "loans" && loadingData === "loans" && owner && (
+          <PageSkeleton kind="table" />
+        )}
+        {page === "payments" && loadingData === "payments" && (
+          <PageSkeleton kind="table" />
+        )}
+        {page === "customer-detail" && loadingData === "customer-detail" && (
+          <PageSkeleton kind="details" />
+        )}
+        {page === "employee-detail" && loadingData === "employee-detail" && (
+          <PageSkeleton kind="details" />
+        )}
+        {page === "dashboard" && owner && loadingData !== "dashboard" && (
           <>
             <section className="welcome-panel">
               <div>
@@ -594,7 +640,7 @@ function App() {
             </section>
           </>
         )}
-        {page === "dashboard" && !owner && (
+        {page === "dashboard" && !owner && loadingData !== "dashboard" && (
           <>
             <section className="welcome-panel">
               <div>
@@ -702,7 +748,7 @@ function App() {
             </section>
           </>
         )}
-        {page === "employees" && owner && (
+        {page === "employees" && owner && loadingData !== "employees" && (
           <>
             <div className="toolbar">
               <div className="searchbox">
@@ -805,7 +851,7 @@ function App() {
             </form>
           </section>
         )}
-        {page === "customers" && owner && (
+        {page === "customers" && owner && loadingData !== "customers" && (
           <>
             <div className="toolbar">
               <div className="searchbox">
@@ -829,7 +875,7 @@ function App() {
             />
           </>
         )}
-        {page === "loans" && owner && (
+        {page === "loans" && owner && loadingData !== "loans" && (
           <section className="panel">
             <div className="panel-heading">
               <div>
@@ -876,7 +922,7 @@ function App() {
             </div>
           </section>
         )}
-        {page === "payments" && (
+        {page === "payments" && loadingData !== "payments" && (
           <section className="panel">
             <div className="panel-heading">
               <div>
@@ -1024,7 +1070,7 @@ function App() {
             </form>
           </section>
         )}
-        {page === "customer-detail" && selectedCustomer && (
+        {page === "customer-detail" && selectedCustomer && loadingData !== "customer-detail" && (
           <CustomerDetails
             data={selectedCustomer}
             image={image}
@@ -1033,7 +1079,7 @@ function App() {
             go={go}
           />
         )}
-        {page === "employee-detail" && selectedEmployee && owner && (
+        {page === "employee-detail" && selectedEmployee && owner && loadingData !== "employee-detail" && (
           <section className="panel">
             <button className="text-button" onClick={() => go("employees")}>
               <ArrowLeft size={16} /> Back to employees
@@ -1116,6 +1162,47 @@ function App() {
           ))}
         </nav>
       )}
+    </div>
+  );
+}
+
+function PageSkeleton({ kind = "cards" }) {
+  if (kind === "dashboard") {
+    return (
+      <div className="page-skeleton" aria-label="Loading dashboard" role="status">
+        <div className="skeleton-block skeleton-welcome" />
+        <div className="skeleton-stat-grid">
+          {Array.from({ length: 4 }, (_, i) => <div className="skeleton-block skeleton-stat" key={i} />)}
+        </div>
+        <div className="skeleton-block skeleton-panel" />
+      </div>
+    );
+  }
+
+  if (kind === "details") {
+    return (
+      <div className="page-skeleton" aria-label="Loading details" role="status">
+        <div className="skeleton-block skeleton-profile" />
+        <div className="skeleton-stat-grid three-skeleton">
+          {Array.from({ length: 3 }, (_, i) => <div className="skeleton-block skeleton-stat" key={i} />)}
+        </div>
+        <div className="skeleton-block skeleton-panel skeleton-panel-tall" />
+      </div>
+    );
+  }
+
+  if (kind === "table") {
+    return (
+      <div className="page-skeleton skeleton-table-wrap" aria-label="Loading records" role="status">
+        <div className="skeleton-block skeleton-toolbar" />
+        {Array.from({ length: 7 }, (_, i) => <div className="skeleton-block skeleton-row" key={i} />)}
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-skeleton skeleton-card-grid" aria-label="Loading records" role="status">
+      {Array.from({ length: 6 }, (_, i) => <div className="skeleton-block skeleton-card" key={i} />)}
     </div>
   );
 }

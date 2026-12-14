@@ -8,4 +8,7 @@ const paymentSchema = new mongoose.Schema({
   paidAt: { type: Date, default: Date.now },
   method: { type: String, default: "Cash", immutable: true }
 }, { timestamps: true });
+paymentSchema.index({ employee: 1, paidAt: -1 });
+paymentSchema.index({ paidAt: -1 });
+paymentSchema.index({ customer: 1, paidAt: -1 });
 export default mongoose.model("Payment", paymentSchema);

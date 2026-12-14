@@ -37,7 +37,7 @@ router.get("/", async (req, res) => {
   if (req.user.role === "employee") filter.employee = req.user._id;
   const customers = await Customer.find(filter)
     .populate("employee", "name")
-    .populate("loan")
+    .populate("loan", "principal totalPayable status")
     .sort({ createdAt: -1 });
   res.json(customers);
 });

@@ -8,6 +8,7 @@ import authRoutes from "./src/routes/auth.js";
 import employeeRoutes from "./src/routes/employees.js";
 import customerRoutes from "./src/routes/customers.js";
 import paymentRoutes from "./src/routes/payments.js";
+import dashboardRoutes from "./src/routes/dashboard.js";
 import { protect } from "./src/middleware/auth.js";
 import Customer from "./src/models/Customer.js";
 import User from "./src/models/User.js";
@@ -26,6 +27,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 // Files are not publicly served. Access goes through this authenticated route.
 

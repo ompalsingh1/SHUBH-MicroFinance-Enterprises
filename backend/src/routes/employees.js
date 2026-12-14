@@ -20,11 +20,24 @@ router.use(protect, ownerOnly);
 router.get("/", async (req, res) => {
   const q = String(req.query.search || "");
   const employees = await User.find({ role: "employee", name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }).select("-passwordHash").sort({ createdAt: -1 });
-  const result = await Promise.all(employees.map(async e => ({
+  const ids = employees.map(e => e._id);
+  const [customerCounts, loanCounts] = await Promise.all([
+    Customer.aggregate([
+      { $match: { employee: { $in: ids } } },
+      { $group: { _id: "$employee", count: { $sum: 1 } } },
+    ]),
+    Loan.aggregate([
+      { $match: { employee: { $in: ids } } },
+      { $group: { _id: "$employee", count: { $sum: 1 } } },
+    ]),
+  ]);
+  const customerCountByEmployee = new Map(customerCounts.map(x => [String(x._id), x.count]));
+  const loanCountByEmployee = new Map(loanCounts.map(x => [String(x._id), x.count]));
+  const result = employees.map(e => ({
     ...e.toObject(),
-    customerCount: await Customer.countDocuments({ employee: e._id }),
-    loanCount: await Loan.countDocuments({ employee: e._id })
-  })));
+    customerCount: customerCountByEmployee.get(String(e._id)) || 0,
+    loanCount: loanCountByEmployee.get(String(e._id)) || 0,
+  }));
   res.json(result);
 });
 router.post("/", upload.single("photo"), async (req, res) => {

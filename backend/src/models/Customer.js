@@ -19,4 +19,6 @@ const customerSchema = new mongoose.Schema({
   employee: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   loan: { type: mongoose.Schema.Types.ObjectId, ref: "Loan" }
 }, { timestamps: true });
+customerSchema.index({ employee: 1, createdAt: -1 });
+customerSchema.index({ createdAt: -1 });
 export default mongoose.model("Customer", customerSchema);

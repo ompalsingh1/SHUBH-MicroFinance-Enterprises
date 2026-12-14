@@ -1,0 +1,41 @@
+import { Router } from "express";
+import { protect } from "../middleware/auth.js";
+import Customer from "../models/Customer.js";
+import Loan from "../models/Loan.js";
+import Payment from "../models/Payment.js";
+import User from "../models/User.js";
+
+const router = Router();
+router.use(protect);
+
+router.get("/", async (req, res) => {
+  const employeeFilter = req.user.role === "employee" ? { employee: req.user._id } : {};
+  const paymentFilter = req.user.role === "employee" ? { employee: req.user._id } : {};
+  const [employees, customers, loans, collected, recentPayments] = await Promise.all([
+    req.user.role === "owner" ? User.countDocuments({ role: "employee" }) : Promise.resolve(0),
+    Customer.countDocuments(employeeFilter),
+    Loan.countDocuments(employeeFilter),
+    Payment.aggregate([
+      { $match: paymentFilter },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    Payment.find(paymentFilter)
+      .populate("customer", "name phone")
+      .populate("employee", "name")
+      .populate("loan", "principal totalPayable")
+      .sort({ paidAt: -1 })
+      .limit(6),
+  ]);
+
+  res.json({
+    summary: {
+      employees,
+      customers,
+      loans,
+      collected: collected[0]?.total || 0,
+    },
+    recentPayments,
+  });
+});
+
+export default router;

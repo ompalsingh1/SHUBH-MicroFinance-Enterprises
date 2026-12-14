@@ -625,3 +625,51 @@
 .employee-status-button.activate:hover {
   background: #dcfce7;
 }
+
+.page-skeleton {
+  display: grid;
+  gap: 18px;
+  padding: 8px 0 28px;
+}
+
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #e9edf3;
+}
+
+.skeleton-block::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .68), transparent);
+  animation: skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skeleton-welcome { min-height: 176px; }
+.skeleton-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.three-skeleton { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.skeleton-stat { min-height: 128px; }
+.skeleton-panel { min-height: 270px; }
+.skeleton-panel-tall { min-height: 400px; }
+.skeleton-profile { min-height: 120px; }
+.skeleton-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.skeleton-card { min-height: 150px; }
+.skeleton-toolbar { min-height: 54px; margin-bottom: 4px; }
+.skeleton-row { min-height: 48px; border-radius: 8px; }
+
+@keyframes skeleton-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@media (max-width: 760px) {
+  .skeleton-stat-grid,
+  .three-skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .skeleton-card-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block::after { animation: none; }
+}

@@ -20,4 +20,6 @@ const loanSchema = new mongoose.Schema({
   installments: [installmentSchema],
   status: { type: String, enum: ["Active", "Completed"], default: "Active" }
 }, { timestamps: true });
+loanSchema.index({ employee: 1, createdAt: -1 });
+loanSchema.index({ customer: 1, createdAt: -1 });
 export default mongoose.model("Loan", loanSchema);
