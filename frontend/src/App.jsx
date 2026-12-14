@@ -19,6 +19,7 @@ import {
   Upload,
   Eye,
   Trash2,
+  Bell,
 } from "lucide-react";
 import api from "./api";
 
@@ -64,6 +65,15 @@ function App() {
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [overdueNotifications, setOverdueNotifications] = useState([]);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [readNotifications, setReadNotifications] = useState(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem("lms_read_overdue") || "[]"));
+    } catch {
+      return new Set();
+    }
+  });
 
   const logout = () => {
     localStorage.removeItem("lms_token");
@@ -150,6 +160,11 @@ function App() {
       const { data } = await api.get("/dashboard");
       setSummary(data.summary);
       setPayments(data.recentPayments);
+      setOverdueNotifications(
+        [...(data.overdue || [])].sort(
+          (a, b) => new Date(b.dueDate) - new Date(a.dueDate),
+        ),
+      );
       if (user.role === "employee") {
         const { data: customerData } = await api.get("/customers");
         setCustomers(customerData);
@@ -162,6 +177,11 @@ function App() {
   };
   useEffect(() => {
     refresh();
+  }, [user]);
+  useEffect(() => {
+    if (!user) return;
+    const intervalId = window.setInterval(refresh, 60000);
+    return () => window.clearInterval(intervalId);
   }, [user]);
   useEffect(() => {
     if (!user || user.role !== "owner") return;
@@ -527,6 +547,104 @@ function App() {
               <CalendarDays size={16} />
               {date(new Date())}
             </span>
+
+            <div className="notification-wrap">
+              <button
+                type="button"
+                className="icon-button notification-button"
+                title="Overdue payment notifications"
+                aria-expanded={notificationOpen}
+                onClick={() => setNotificationOpen((open) => !open)}
+              >
+                <Bell size={20} />
+                {overdueNotifications.filter(
+                  (item) => !readNotifications.has(item.id),
+                ).length > 0 && (
+                  <span className="notification-badge">
+                    {overdueNotifications.filter(
+                      (item) => !readNotifications.has(item.id),
+                    ).length}
+                  </span>
+                )}
+              </button>
+
+              {notificationOpen && (
+                <div className="notification-panel">
+                  <div className="notification-heading">
+                    <div>
+                      <b>Overdue Payments</b>
+                      <small>{overdueNotifications.length} overdue installment(s)</small>
+                    </div>
+                    {overdueNotifications.length > 0 && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => {
+                          const next = new Set(readNotifications);
+                          overdueNotifications.forEach((item) => next.add(item.id));
+                          setReadNotifications(next);
+                          localStorage.setItem(
+                            "lms_read_overdue",
+                            JSON.stringify([...next]),
+                          );
+                        }}
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="notification-list">
+                    {overdueNotifications.length ? (
+                      overdueNotifications.slice(0, 20).map((item) => (
+                        <button
+                          type="button"
+                          className={`notification-item ${
+                            readNotifications.has(item.id) ? "read" : ""
+                          }`}
+                          key={item.id}
+                          onClick={() => {
+                            const next = new Set(readNotifications);
+                            next.add(item.id);
+                            setReadNotifications(next);
+                            localStorage.setItem(
+                              "lms_read_overdue",
+                              JSON.stringify([...next]),
+                            );
+                            setNotificationOpen(false);
+                            openCustomer(item.customerId);
+                          }}
+                        >
+                          <span className="notification-icon">
+                            <HandCoins size={17} />
+                          </span>
+                          <span className="notification-copy">
+                            <b>{item.customerName}</b>
+                            <small>
+                              Installment #{item.installmentNumber} · Due {date(item.dueDate)}
+                            </small>
+                            <strong>
+                              {money(item.remaining)} overdue
+                            </strong>
+                            {item.customerPhone && (
+                              <small>{item.customerPhone}</small>
+                            )}
+                            {owner && item.employeeName && (
+                              <small>Handled by {item.employeeName}</small>
+                            )}
+                          </span>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="notification-empty">
+                        <CheckCircle2 size={24} />
+                        <span>No overdue payments</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="user-chip">
               {image(user.photo, 38)}

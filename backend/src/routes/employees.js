@@ -7,9 +7,11 @@ import User from "../models/User.js";
 import Customer from "../models/Customer.js";
 import Loan from "../models/Loan.js";
 import { protect, ownerOnly } from "../middleware/auth.js";
+import { uploadDir } from "../utils/paths.js";
+import fs from "fs/promises";
 const router = Router();
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, path.resolve("uploads")),
+  destination: (_req, _file, cb) => cb(null, uploadDir),
   filename: (_req, file, cb) => cb(null, crypto.randomUUID() + path.extname(file.originalname).toLowerCase())
 });
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_req, file, cb) => {
@@ -43,16 +45,40 @@ router.get("/", async (req, res) => {
 router.post("/", upload.single("photo"), async (req, res) => {
   try {
     const { name, phone, email, password } = req.body;
-    if (!name || !phone || !email || !password) return res.status(400).json({ message: "Name, phone, email and password are required" });
+    const removeUploadedPhoto = async () => {
+      if (req.file?.filename) {
+        try {
+          await fs.unlink(path.join(uploadDir, req.file.filename));
+        } catch (error) {
+          if (error.code !== "ENOENT") console.error("Could not remove uploaded employee photo:", error);
+        }
+      }
+    };
+    if (!name || !phone || !email || !password) {
+      await removeUploadedPhoto();
+      return res.status(400).json({ message: "Name, phone, email and password are required" });
+    }
     const exists = await User.findOne({ $or: [{ email: email.toLowerCase() }, { phone }] });
-    if (exists) return res.status(409).json({ message: "Email or phone already exists" });
+    if (exists) {
+      await removeUploadedPhoto();
+      return res.status(409).json({ message: "Email or phone already exists" });
+    }
     const employee = await User.create({
       name, phone, email: email.toLowerCase(),
       passwordHash: await bcrypt.hash(password, 12),
       photo: req.file ? req.file.filename : "", role: "employee"
     });
     res.status(201).json({ id: employee._id, name: employee.name, phone: employee.phone, email: employee.email, photo: employee.photo, role: employee.role });
-  } catch (e) { res.status(400).json({ message: e.message }); }
+  } catch (e) {
+    if (req.file?.filename) {
+      try {
+        await fs.unlink(path.join(uploadDir, req.file.filename));
+      } catch (error) {
+        if (error.code !== "ENOENT") console.error("Could not remove uploaded employee photo:", error);
+      }
+    }
+    res.status(400).json({ message: e.message });
+  }
 });
 router.get("/:id", async (req, res) => {
   const employee = await User.findOne({ _id: req.params.id, role: "employee" }).select("-passwordHash");
@@ -101,6 +127,28 @@ router.patch("/:id/status", async (req, res) => {
       message: "Could not update employee status",
     });
   }
+});
+
+router.use((error, req, res, next) => {
+  if (!error) return next();
+
+  const removePhoto = async () => {
+    if (!req.file?.filename) return;
+    try {
+      await fs.unlink(path.join(uploadDir, req.file.filename));
+    } catch (cleanupError) {
+      if (cleanupError.code !== "ENOENT") {
+        console.error("Could not clean uploaded employee photo:", cleanupError);
+      }
+    }
+  };
+
+  removePhoto().finally(() => {
+    if (error instanceof multer.MulterError) {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(400).json({ message: error.message || "Upload failed" });
+  });
 });
 
 export default router;

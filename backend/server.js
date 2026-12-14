@@ -4,6 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import authRoutes from "./src/routes/auth.js";
 import employeeRoutes from "./src/routes/employees.js";
 import customerRoutes from "./src/routes/customers.js";
@@ -12,11 +13,20 @@ import dashboardRoutes from "./src/routes/dashboard.js";
 import { protect } from "./src/middleware/auth.js";
 import Customer from "./src/models/Customer.js";
 import User from "./src/models/User.js";
+import { ensureUploadDir, uploadDir } from "./src/utils/paths.js";
 
-dotenv.config();
+const backendDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+);
+dotenv.config({ path: path.join(backendDir, ".env") });
+
+if (!process.env.JWT_SECRET) {
+  console.error("JWT_SECRET is required. Set it in backend/.env.");
+  process.exit(1);
+}
+
 const app = express();
-const uploadDir = path.resolve("uploads");
-fs.mkdirSync(uploadDir, { recursive: true });
+ensureUploadDir();
 
 app.use(cors({ origin: process.env.FRONTEND_URL || "http://localhost:5173" }));
 app.use(express.json({ limit: "2mb" }));

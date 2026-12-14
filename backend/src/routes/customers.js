@@ -9,10 +9,12 @@ import { protect } from "../middleware/auth.js";
 import { makeInstallments } from "../utils/loan.js";
 import mongoose from "mongoose";
 import fs from "fs/promises";
+import { uploadDir } from "../utils/paths.js";
+import { supportsTransactions } from "../utils/database.js";
 
 const router = Router();
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, path.resolve("uploads")),
+  destination: (_req, _file, cb) => cb(null, uploadDir),
   filename: (_req, file, cb) =>
     cb(
       null,
@@ -54,11 +56,38 @@ router.post(
     { name: "guarantorPassbook", maxCount: 1 },
   ]),
   async (req, res) => {
+    let customer = null;
+    let loan = null;
+    let session = null;
+
+    const removeUploadedFiles = async () => {
+      const filenames = Object.values(req.files || {})
+        .flat()
+        .map((file) => file.filename)
+        .filter(Boolean);
+
+      await Promise.all(
+        filenames.map(async (filename) => {
+          try {
+            await fs.unlink(path.join(uploadDir, filename));
+          } catch (error) {
+            if (error.code !== "ENOENT") {
+              console.error("Could not remove uploaded file:", error);
+            }
+          }
+        }),
+      );
+    };
+
+    const file = (key) => req.files?.[key]?.[0]?.filename || "";
+    const fail = async (status, message) => {
+      await removeUploadedFiles();
+      return res.status(status).json({ message });
+    };
+
     try {
       if (req.user.role !== "employee")
-        return res
-          .status(403)
-          .json({ message: "Only employees can create customers" });
+        return fail(403, "Only employees can create customers");
       const b = req.body;
 
       const principal = Number(b.principal);
@@ -87,10 +116,10 @@ router.post(
         !Number.isFinite(interest) ||
         interest < 0
       ) {
-        return res.status(400).json({
-          message:
-            "Loan amount must be positive and interest cannot be negative",
-        });
+        return fail(
+          400,
+          "Loan amount must be positive and interest cannot be negative",
+        );
       }
 
       if (
@@ -98,21 +127,19 @@ router.post(
         durationValue <= 0 ||
         !Number.isInteger(durationValue)
       ) {
-        return res.status(400).json({
-          message: "Duration must be a positive whole number",
-        });
+        return fail(400, "Duration must be a positive whole number");
       }
 
       if (!allowedDurationUnits.includes(b.durationUnit)) {
-        return res.status(400).json({ message: "Invalid duration unit" });
+        return fail(400, "Invalid duration unit");
       }
 
       if (!allowedFrequencies.includes(b.frequency)) {
-        return res.status(400).json({ message: "Invalid repayment frequency" });
+        return fail(400, "Invalid repayment frequency");
       }
 
       if (Number.isNaN(startDate.getTime())) {
-        return res.status(400).json({ message: "Invalid start date" });
+        return fail(400, "Invalid start date");
       }
 
       const customDays =
@@ -124,9 +151,10 @@ router.post(
         (b.durationUnit === "custom" || b.frequency === "custom") &&
         (!Number.isInteger(customDays) || customDays <= 0)
       ) {
-        return res.status(400).json({
-          message: "Custom duration and frequency require valid custom days",
-        });
+        return fail(
+          400,
+          "Custom duration and frequency require valid custom days",
+        );
       }
 
       for (const key of [
@@ -144,32 +172,8 @@ router.post(
         "startDate",
       ]) {
         if (b[key] === undefined || b[key] === "")
-          return res.status(400).json({ message: `${key} is required` });
+          return fail(400, `${key} is required`);
       }
-      const file = (key) => req.files?.[key]?.[0]?.filename || "";
-      const customer = await Customer.create({
-        name: b.name,
-        phone: b.phone,
-        address: b.address,
-        employee: req.user._id,
-        documents: {
-          aadhaarPhoto: file("customerAadhaar"),
-          panPhoto: file("customerPan"),
-          photo: file("customerPhoto"),
-          passbookPhoto: file("customerPassbook"),
-        },
-        guarantor: {
-          name: b.guarantorName,
-          phone: b.guarantorPhone,
-          address: b.guarantorAddress,
-          documents: {
-            aadhaarPhoto: file("guarantorAadhaar"),
-            panPhoto: file("guarantorPan"),
-            photo: file("guarantorPhoto"),
-            passbookPhoto: file("guarantorPassbook"),
-          },
-        },
-      });
       const totalPayable = Math.round((principal + interest) * 100) / 100;
 
       const installments = makeInstallments({
@@ -181,25 +185,68 @@ router.post(
         startDate,
       });
 
-      const loan = await Loan.create({
-        customer: customer._id,
-        employee: req.user._id,
-        principal,
-        interest,
-        totalPayable,
-        durationValue,
-        durationUnit: b.durationUnit,
-        frequency: b.frequency,
-        customDays,
-        startDate,
-        installments,
-      });
+      const createCustomerAndLoan = async (transactionSession) => {
+        [customer] = await Customer.create([{
+          name: b.name,
+          phone: b.phone,
+          address: b.address,
+          employee: req.user._id,
+          documents: {
+            aadhaarPhoto: file("customerAadhaar"),
+            panPhoto: file("customerPan"),
+            photo: file("customerPhoto"),
+            passbookPhoto: file("customerPassbook"),
+          },
+          guarantor: {
+            name: b.guarantorName,
+            phone: b.guarantorPhone,
+            address: b.guarantorAddress,
+            documents: {
+              aadhaarPhoto: file("guarantorAadhaar"),
+              panPhoto: file("guarantorPan"),
+              photo: file("guarantorPhoto"),
+              passbookPhoto: file("guarantorPassbook"),
+            },
+          },
+        }], transactionSession ? { session: transactionSession } : undefined);
 
-      customer.loan = loan._id;
-      await customer.save();
-      res.status(201).json({ customer, loan });
+        [loan] = await Loan.create([{
+          customer: customer._id,
+          employee: req.user._id,
+          principal,
+          interest,
+          totalPayable,
+          durationValue,
+          durationUnit: b.durationUnit,
+          frequency: b.frequency,
+          customDays,
+          startDate,
+          installments,
+        }], transactionSession ? { session: transactionSession } : undefined);
+
+        customer.loan = loan._id;
+        await customer.save(transactionSession ? { session: transactionSession } : undefined);
+      };
+
+      if (await supportsTransactions()) {
+        session = await mongoose.startSession();
+        await session.withTransaction(() => createCustomerAndLoan(session));
+      } else {
+        try {
+          await createCustomerAndLoan();
+        } catch (error) {
+          if (loan?._id) await Loan.deleteOne({ _id: loan._id }).catch(() => {});
+          if (customer?._id) await Customer.deleteOne({ _id: customer._id }).catch(() => {});
+          throw error;
+        }
+      }
+
+      return res.status(201).json({ customer, loan });
     } catch (e) {
-      res.status(400).json({ message: e.message });
+      await removeUploadedFiles();
+      return res.status(400).json({ message: e.message });
+    } finally {
+      if (session) await session.endSession();
     }
   },
 );
@@ -247,12 +294,14 @@ router.delete("/:id", async (req, res) => {
     });
   }
 
-  const session = await mongoose.startSession();
+  let session = null;
   let documentNames = [];
 
   try {
-    await session.withTransaction(async () => {
-      const customer = await Customer.findById(req.params.id).session(session);
+    const deleteCustomerData = async (transactionSession) => {
+      let customerQuery = Customer.findById(req.params.id);
+      if (transactionSession) customerQuery = customerQuery.session(transactionSession);
+      const customer = await customerQuery;
 
       if (!customer) {
         const error = new Error("Customer not found");
@@ -275,35 +324,46 @@ router.delete("/:id", async (req, res) => {
       );
 
       // Find every loan belonging to this customer.
-      const loans = await Loan.find({
-        customer: customer._id,
-      })
-        .select("_id")
-        .session(session);
+      let loanQuery = Loan.find({ customer: customer._id }).select("_id");
+      if (transactionSession) loanQuery = loanQuery.session(transactionSession);
+      const loans = await loanQuery;
 
       const loanIds = loans.map((loan) => loan._id);
 
       // Collect and delete all associated payments.
-      await Payment.deleteMany({
+      let paymentDelete = Payment.deleteMany({
         $or: [
           { customer: customer._id },
           ...(loanIds.length ? [{ loan: { $in: loanIds } }] : []),
         ],
-      }).session(session);
+      });
+      if (transactionSession) paymentDelete = paymentDelete.session(transactionSession);
+      await paymentDelete;
 
       // Installments are embedded in each loan, so deleting loans
       // also deletes their installments.
-      await Loan.deleteMany({
+      let loanDelete = Loan.deleteMany({
         $or: [
           { customer: customer._id },
           ...(loanIds.length ? [{ _id: { $in: loanIds } }] : []),
         ],
-      }).session(session);
+      });
+      if (transactionSession) loanDelete = loanDelete.session(transactionSession);
+      await loanDelete;
 
-      await Customer.deleteOne({
+      let customerDelete = Customer.deleteOne({
         _id: customer._id,
-      }).session(session);
-    });
+      });
+      if (transactionSession) customerDelete = customerDelete.session(transactionSession);
+      await customerDelete;
+    };
+
+    if (await supportsTransactions()) {
+      session = await mongoose.startSession();
+      await session.withTransaction(() => deleteCustomerData(session));
+    } else {
+      await deleteCustomerData();
+    }
 
     // Database transaction succeeded. Now clean up local upload files.
     await Promise.all(
@@ -317,7 +377,7 @@ router.delete("/:id", async (req, res) => {
         }
 
         try {
-          await fs.unlink(path.resolve("uploads", filename));
+          await fs.unlink(path.join(uploadDir, filename));
         } catch (error) {
           if (error.code !== "ENOENT") {
             console.error("Could not delete uploaded document:", error);
@@ -337,8 +397,32 @@ router.delete("/:id", async (req, res) => {
           : "Could not delete customer and related records",
     });
   } finally {
-    await session.endSession();
+    if (session) await session.endSession();
   }
+});
+
+router.use((error, req, res, next) => {
+  if (!error) return next();
+
+  const filenames = Object.values(req.files || {})
+    .flat()
+    .map((file) => file.filename)
+    .filter(Boolean);
+
+  Promise.all(
+    filenames.map((filename) =>
+      fs.unlink(path.join(uploadDir, filename)).catch((cleanupError) => {
+        if (cleanupError.code !== "ENOENT") {
+          console.error("Could not clean uploaded document:", cleanupError);
+        }
+      }),
+    ),
+  ).finally(() => {
+    if (error instanceof multer.MulterError) {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(400).json({ message: error.message || "Upload failed" });
+  });
 });
 
 export default router;

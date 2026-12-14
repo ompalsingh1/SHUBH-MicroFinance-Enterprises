@@ -11,7 +11,7 @@ router.use(protect);
 router.get("/", async (req, res) => {
   const employeeFilter = req.user.role === "employee" ? { employee: req.user._id } : {};
   const paymentFilter = req.user.role === "employee" ? { employee: req.user._id } : {};
-  const [employees, customers, loans, collected, recentPayments] = await Promise.all([
+  const [employees, customers, loans, collected, recentPayments, overdueLoans] = await Promise.all([
     req.user.role === "owner" ? User.countDocuments({ role: "employee" }) : Promise.resolve(0),
     Customer.countDocuments(employeeFilter),
     Loan.countDocuments(employeeFilter),
@@ -25,7 +25,33 @@ router.get("/", async (req, res) => {
       .populate("loan", "principal totalPayable")
       .sort({ paidAt: -1 })
       .limit(6),
+    Loan.find(employeeFilter)
+      .populate("customer", "name phone")
+      .populate("employee", "name")
+      .sort({ startDate: 1 }),
   ]);
+
+  const now = new Date();
+  const overdue = overdueLoans.flatMap((loan) =>
+    loan.installments
+      .filter((installment) =>
+        installment.paidAmount < installment.amount &&
+        new Date(installment.dueDate) < now
+      )
+      .map((installment) => ({
+        id: String(installment._id),
+        customerId: String(loan.customer?._id || ""),
+        customerName: loan.customer?.name || "Unknown customer",
+        customerPhone: loan.customer?.phone || "",
+        employeeName: loan.employee?.name || "",
+        loanId: String(loan._id),
+        installmentNumber: installment.number,
+        dueDate: installment.dueDate,
+        amount: installment.amount,
+        paidAmount: installment.paidAmount,
+        remaining: Math.max(0, installment.amount - installment.paidAmount),
+      })),
+  ).sort((a, b) => new Date(b.dueDate) - new Date(a.dueDate));
 
   res.json({
     summary: {
@@ -35,6 +61,7 @@ router.get("/", async (req, res) => {
       collected: collected[0]?.total || 0,
     },
     recentPayments,
+    overdue,
   });
 });
 
