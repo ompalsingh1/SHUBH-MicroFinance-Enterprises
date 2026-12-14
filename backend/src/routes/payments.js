@@ -15,10 +15,17 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
   let session = null;
   try {
-    if (req.user.role !== "employee") return res.status(403).json({ message: "Only the lending employee can record payments" });
     const { loanId, installmentId, amount, paidAt } = req.body;
-    const loan = await Loan.findOne({ _id: loanId, employee: req.user._id });
-    if (!loan) return res.status(404).json({ message: "Loan not found for this employee" });
+    if (!["owner", "employee"].includes(req.user.role)) {
+      return res.status(403).json({ message: "Only an owner or employee can record payments" });
+    }
+
+    const loanFilter =
+      req.user.role === "employee"
+        ? { _id: loanId, employee: req.user._id }
+        : { _id: loanId };
+    const loan = await Loan.findOne(loanFilter);
+    if (!loan) return res.status(404).json({ message: "Loan not found" });
     const installment = loan.installments.id(installmentId);
     if (!installment) return res.status(404).json({ message: "Installment not found" });
     const amountNum = Math.round(Number(amount) * 100) / 100;
@@ -31,7 +38,12 @@ router.post("/", async (req, res) => {
 
     const updateInstallment = () => {
       installment.paidAmount = Math.round((installment.paidAmount + amountNum) * 100) / 100;
-      installment.status = installment.paidAmount >= installment.amount ? "Paid" : "Pending";
+      installment.status =
+        installment.paidAmount >= installment.amount
+          ? "Paid"
+          : new Date(installment.dueDate) < new Date()
+            ? "Overdue"
+            : "Pending";
       if (loan.installments.every(i => i.paidAmount >= i.amount)) loan.status = "Completed";
     };
 
@@ -45,7 +57,7 @@ router.post("/", async (req, res) => {
           customer: customer._id,
           loan: loan._id,
           installment: installment._id,
-          employee: req.user._id,
+          employee: loan.employee,
           amount: amountNum,
           paidAt: paymentDate,
           method: "Cash",
@@ -73,7 +85,7 @@ router.post("/", async (req, res) => {
         customer: customer._id,
         loan: loan._id,
         installment: installment._id,
-        employee: req.user._id,
+        employee: loan.employee,
         amount: amountNum,
         paidAt: paymentDate,
         method: "Cash",

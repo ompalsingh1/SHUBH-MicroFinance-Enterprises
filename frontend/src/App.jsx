@@ -455,8 +455,13 @@ function App() {
   };
 
   const recordPayment = async (loan, installment) => {
+    const remaining = Math.max(
+      0,
+      Math.round((installment.amount - installment.paidAmount) * 100) / 100,
+    );
     const raw = window.prompt(
-      `Installment ${installment.number}: due ${money(installment.amount - installment.paidAmount)}. Enter cash received:`,
+      `${owner ? "Owner received" : "Installment"} ${installment.number}: due ${money(remaining)}. Enter cash received:`,
+      remaining.toFixed(2),
     );
     if (raw === null) return;
     try {
@@ -1016,6 +1021,17 @@ function App() {
                 <tbody>
                   {customers
                     .filter((c) => c.loan)
+                    .sort((a, b) => {
+                      if (a.loan.status === b.loan.status) {
+                        return (
+                          new Date(b.loan.createdAt || b.createdAt) -
+                          new Date(a.loan.createdAt || a.createdAt)
+                        );
+                      }
+                      if (a.loan.status === "Completed") return -1;
+                      if (b.loan.status === "Completed") return 1;
+                      return 0;
+                    })
                     .map((c) => (
                       <tr key={c._id}>
                         <td>
@@ -1658,12 +1674,12 @@ function CustomerDetails({ data, image, recordPayment, owner, go }) {
                       </span>
                     </td>
                     <td>
-                      {!owner && i.paidAmount < i.amount && (
+                      {i.paidAmount < i.amount && (
                         <button
                           className="small-button"
                           onClick={() => recordPayment(loan, i)}
                         >
-                          Record cash
+                          {owner ? "Receive cash" : "Record cash"}
                         </button>
                       )}
                     </td>
